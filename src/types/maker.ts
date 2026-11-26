@@ -3297,6 +3297,55 @@ export interface MonsterSpikesConfig {
   tipColor: string;
 }
 
+export interface OrthogonalStroke {
+  strokes?: { x: number; y: number }[][];
+  points?: { x: number; y: number }[];
+  softness: number; // 0..1
+}
+
+export interface MonsterSketchProfiles {
+  enabled: boolean;
+  part: 'body' | 'head' | 'frontLeg' | 'rearLeg' | 'arm' | 'wings';
+  sideStroke: OrthogonalStroke;
+  frontStroke: OrthogonalStroke;
+  topStroke: OrthogonalStroke;
+  mirrorLimbs: boolean;
+}
+
+export interface MonsterSculptSample {
+  /** Base rest-pose position [x, y, z] in MonsterRoot local space */
+  p: [number, number, number];
+  /** Displacement delta [dx, dy, dz] */
+  d: [number, number, number];
+  /** Optional painted RGB color [r, g, b] in 0..1 */
+  c?: [number, number, number];
+}
+
+export interface MonsterSculptSparseDelta {
+  i: number;
+  d: [number, number, number];
+}
+
+export interface MonsterSculptSparseColor {
+  i: number;
+  c: [number, number, number];
+}
+
+export interface MonsterSculptBoneOffset {
+  boneName: string;
+  delta: [number, number, number];
+}
+
+export interface MonsterSculptData {
+  enabled: boolean;
+  resolution: number;
+  vertexCount: number;
+  sparseDeltas: MonsterSculptSparseDelta[];
+  sparseColors?: MonsterSculptSparseColor[];
+  samples: MonsterSculptSample[];
+  boneOffsets?: MonsterSculptBoneOffset[];
+}
+
 export interface MonsterBlueprint {
   id: string;
   name: string;
@@ -3356,6 +3405,11 @@ export interface MonsterBlueprint {
   tail?: MonsterSegmentProfile & { segments: number; curlUp: number; tipScale: number; tipColor: string };
   spikes?: MonsterSpikesConfig;
   surfaceCoat?: CharacterSurfaceCoatConfig;
+
+  /** 3D Orthogonal Sketch Extrusion Profiles (legacy) */
+  sketchProfiles?: Record<string, MonsterSketchProfiles>;
+  /** 3D Clay Sculpt & Texture Stamp Data */
+  sculptData?: MonsterSculptData;
 
   /** Pokemon-style Special Attacks & Passive Abilities */
   primaryAttack?: MonsterAttackType;

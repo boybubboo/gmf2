@@ -9,6 +9,7 @@ import {
   Eye,
   Flame,
   Layers,
+  Pencil,
   Play,
   Plus,
   Redo2,
@@ -18,6 +19,7 @@ import {
   Undo2,
   X,
 } from 'lucide-react';
+import { CreatureSketchModal } from './CreatureSketchModal';
 import type { MakerStore } from '../../store/useMakerStore';
 import type {
   BaddieWindupClueStyle,
@@ -402,6 +404,7 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
   const [showSkeleton, setShowSkeleton] = useState(false);
   const [showPartHighlights, setShowPartHighlights] = useState(true);
   const [crispResMode, setCrispResMode] = useState(true);
+  const [showingSketchModal, setShowingSketchModal] = useState(false);
   const [isSliderActive, setIsSliderActive] = useState(false);
   const [contextLost, setContextLost] = useState(false);
   const [oneShotAttack, setOneShotAttack] = useState<{
@@ -858,7 +861,13 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
     const st = studioRef.current;
     if (!st) return;
 
-    const targetRes = isSliderActive ? 28 : crispResMode ? 48 : 36;
+    const targetRes = isSliderActive
+      ? 28
+      : bp.sculptData?.enabled
+      ? Math.max(crispResMode ? 48 : 36, Math.min(72, bp.sculptData.resolution))
+      : crispResMode
+      ? 48
+      : 36;
     const delayMs = isSliderActive ? 14 : 40;
 
     const timer = window.setTimeout(() => {
@@ -2177,6 +2186,14 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
             >
               {crispResMode ? 'Hi-Res Clay' : 'Draft SDF'}
             </button>
+            <button
+              type="button"
+              onClick={() => setShowingSketchModal(true)}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#7C5CFF]/40 bg-[#7C5CFF]/15 text-[#7C5CFF] dark:text-[#C4B5FD] text-xs font-bold whitespace-nowrap shrink-0 hover:bg-[#7C5CFF]/25"
+            >
+              <Pencil className="w-3.5 h-3.5" />
+              3D Sculpt &amp; Stamp
+            </button>
 
             <div className="h-5 w-px bg-slate-200 dark:bg-white/10 mx-1 hidden sm:block" />
 
@@ -2479,6 +2496,17 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
           </div>
         </div>
       </div>
+
+      {showingSketchModal && (
+        <CreatureSketchModal
+          blueprint={bp}
+          onSave={(updatedBp) => {
+            setUndoStack((u) => [...u.slice(-24), bp]);
+            setBp(resolveMonsterBlueprint(updatedBp));
+          }}
+          onClose={() => setShowingSketchModal(false)}
+        />
+      )}
     </div>
   );
 };

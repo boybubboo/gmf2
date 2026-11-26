@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { applyMonsterSculptData } from './creatureSculptEngine';
 import type {
   BaddieWindupClueStyle,
   CharacterEyePupilStyle,
@@ -1035,6 +1036,7 @@ export function resolveMonsterBlueprint(raw: MonsterBlueprint): ResolvedMonsterB
     isSpider ? 0.85 : 0.08,
     raw.frontLegs
   );
+
   const midLegs = makeLegDefault(
     0,
     isSpider ? 0 : -4,
@@ -3281,8 +3283,35 @@ export function buildQuadrupedMonsterMesh(
     wingR = makeWingBones(1);
   }
 
-  const res = THREE.MathUtils.clamp(Math.round(options?.resolution ?? 36), 24, 68);
+  const res = THREE.MathUtils.clamp(Math.round(options?.resolution ?? 36), 24, 72);
   const sdfResult = polygonizeSdfToGeometry(evaluator, bones.length, res, Boolean(options?.includeGuides));
+
+  if (bp.sculptData?.enabled) {
+    applyMonsterSculptData(sdfResult.geometry, bp.sculptData, res);
+    if (bp.sculptData.boneOffsets && bp.sculptData.boneOffsets.length > 0) {
+      const offsetMap = new Map(bp.sculptData.boneOffsets.map((o) => [o.boneName, o.delta]));
+      root.updateMatrixWorld(true);
+      const targetWorldByBone = new Map<THREE.Bone, THREE.Vector3>();
+      for (const bone of bones) {
+        const d = offsetMap.get(bone.name);
+        if (d) {
+          const wp = new THREE.Vector3();
+          bone.getWorldPosition(wp);
+          wp.x += d[0];
+          wp.y += d[1];
+          wp.z += d[2];
+          targetWorldByBone.set(bone, wp);
+        }
+      }
+      for (const bone of bones) {
+        const targetWp = targetWorldByBone.get(bone);
+        if (targetWp && bone.parent) {
+          bone.parent.updateMatrixWorld(true);
+          bone.position.copy(bone.parent.worldToLocal(targetWp.clone()));
+        }
+      }
+    }
+  }
 
   const clayMat = createMonsterClayMaterial(bp.materialFinish);
   const coatTextures = createMonsterCoatTextures(bp.surfaceCoat);
