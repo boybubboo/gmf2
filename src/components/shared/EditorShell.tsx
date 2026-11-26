@@ -54,6 +54,12 @@ import {
 } from './SkyboxLightingEditorModal';
 import { StoryDirectorModal } from './StoryDirectorModal';
 import { TerrainEditorModal } from './TerrainEditorModal';
+import { ContextualAiModal } from './ContextualAiModal';
+import {
+  setContextualAiPanelOpen,
+  toggleContextualAiPanel,
+  useContextualAiPanelState,
+} from '../../ai/studioBridge';
 import {
   onEditorProfilerRender,
   useEditorResourceMonitor,
@@ -79,6 +85,7 @@ export const EditorShell: React.FC<{ store: MakerStore }> = ({ store }) => {
   const { currentProject, currentLevel, saveProjectStateNow } = store;
   const [createMenuOpen, setCreateMenuOpen] = useState(false);
   const [showingExportZip, setShowingExportZip] = useState(false);
+  const aiPanelState = useContextualAiPanelState();
 
   const lastProjectIdRef = useRef<string | null>(null);
   const lastSeenProjectRef = useRef(currentProject);
@@ -232,8 +239,25 @@ export const EditorShell: React.FC<{ store: MakerStore }> = ({ store }) => {
             })}
           </nav>
 
-          {/* Right: Create Menu + Atmosphere + Global Utilities + Play */}
+          {/* Right: AI Creator + Create Menu + Atmosphere + Global Utilities + Play */}
           <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => toggleContextualAiPanel()}
+              title="Contextual AI Creator & Preferences (opens in left column)"
+              aria-label="Toggle Contextual AI Creator"
+              aria-pressed={aiPanelState.isOpen}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap transition-colors shrink-0 ${
+                aiPanelState.isOpen
+                  ? 'bg-gradient-to-r from-[#7C5CFF] to-[#EC4899] text-white shadow-sm'
+                  : 'bg-[#7C5CFF]/15 text-[#7C5CFF] dark:text-[#C4B5FD] hover:bg-[#7C5CFF]/25 border border-[#7C5CFF]/30'
+              }`}
+            >
+              <Wand2 size={13} />
+              <Sparkles size={11} className="text-[#F59E0B]" />
+              <span className="hidden md:inline">AI</span>
+            </button>
+
             {/* Global Create Maker Studio Dropdown */}
             <div className="relative">
               <button
@@ -659,6 +683,21 @@ export const EditorShell: React.FC<{ store: MakerStore }> = ({ store }) => {
         {showingExportZip && (
           <ExportProjectZipModal store={store} onClose={() => setShowingExportZip(false)} />
         )}
+
+        {aiPanelState.isOpen &&
+          (store.treeMakerOpen ||
+            store.objectMakerOpen ||
+            store.plantMakerOpen ||
+            store.characterMakerOpen ||
+            store.monsterMakerOpen ||
+            store.showingTextureStudio ||
+            store.vertexPaintTarget !== null) && (
+            <ContextualAiModal
+              store={store}
+              initialContext={aiPanelState.preferredContext}
+              onClose={() => setContextualAiPanelOpen(false)}
+            />
+          )}
 
         {store.isPlaying && <PersistentMinimapHUD store={store} />}
       </Profiler>

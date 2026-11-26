@@ -1,5 +1,10 @@
 import React from 'react';
-import { Clapperboard, Lightbulb, ListChecks, Plus, Trash2, Workflow } from 'lucide-react';
+import { Clapperboard, Lightbulb, ListChecks, Plus, Sparkles, Trash2, Wand2, Workflow } from 'lucide-react';
+import {
+  requestOpenContextualAiModal,
+  setContextualAiPanelOpen,
+  useContextualAiPanelState,
+} from '../../ai/studioBridge';
 import {
   BehaviorVocabulary,
   EntityKindMeta,
@@ -11,11 +16,13 @@ import { MOTION_SLOT_METADATA } from '../../data/motionLibrary';
 import type { MakerStore } from '../../store/useMakerStore';
 import type { BehaviorCard, LevelEntity } from '../../types/maker';
 import { uid } from '../../utils/terrain';
+import { ContextualAiPanel } from '../shared/ContextualAiModal';
 import { LogicFlowWorkspace } from '../shared/LogicFlowModal';
 import { EmptyHint, FieldLabel, IconBadge, MakerCard } from '../shared/MakerUI';
 
 export const LogicStage: React.FC<{ store: MakerStore }> = ({ store }) => {
   const { currentLevel, currentEntity } = store;
+  const aiPanelState = useContextualAiPanelState();
   if (!currentLevel) return null;
 
   const logicMode = store.logicMode;
@@ -80,6 +87,15 @@ export const LogicStage: React.FC<{ store: MakerStore }> = ({ store }) => {
         <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
+            onClick={() => requestOpenContextualAiModal('logic')}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#7C5CFF]/15 text-[#7C5CFF] dark:text-[#C4B5FD] hover:bg-[#7C5CFF]/25 text-xs font-bold whitespace-nowrap"
+          >
+            <Wand2 size={13} />
+            <Sparkles size={11} className="text-[#F59E0B]" />
+            <span>AI Game Planner</span>
+          </button>
+          <button
+            type="button"
             onClick={() => store.setShowingDirector(true)}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F59E0B]/15 text-[#D97706] dark:text-[#FBBF24] hover:bg-[#F59E0B]/25 text-xs font-bold whitespace-nowrap"
           >
@@ -103,54 +119,79 @@ export const LogicStage: React.FC<{ store: MakerStore }> = ({ store }) => {
       </div>
 
       {logicMode === 'flow' ? (
-        <LogicFlowWorkspace
-          store={store}
-          embedded
-          onSwitchToRules={() => store.setLogicMode('rules')}
-        />
+        <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
+          {aiPanelState.isOpen && (
+            <aside className="w-full lg:w-80 shrink-0 lg:h-full lg:min-h-0 bg-white dark:bg-[#171A23] border-b lg:border-b-0 lg:border-r border-slate-200/80 dark:border-white/[0.08] overflow-hidden flex flex-col">
+              <ContextualAiPanel
+                store={store}
+                initialContext={aiPanelState.preferredContext ?? 'logic'}
+                embedded
+                onClose={() => setContextualAiPanelOpen(false)}
+              />
+            </aside>
+          )}
+          <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+            <LogicFlowWorkspace
+              store={store}
+              embedded
+              onSwitchToRules={() => store.setLogicMode('rules')}
+            />
+          </div>
+        </div>
       ) : (
         <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden maker-scroll">
-          {/* Left Sidebar: Entities in level */}
-          <aside className="w-full lg:w-72 shrink-0 lg:h-full lg:min-h-0 bg-white dark:bg-[#171A23] border-b lg:border-b-0 lg:border-r border-slate-200/80 dark:border-white/[0.08] lg:overflow-y-auto maker-scroll p-4 space-y-3">
-            <h2 className="text-base font-extrabold">Rules in this level</h2>
-            {currentLevel.entities.length === 0 ? (
-              <p className="text-xs text-slate-500 dark:text-[#949BB0]">
-                Add something in the Cast or World tab and it will show up here.
-              </p>
-            ) : (
-              <div className="space-y-1">
-                {currentLevel.entities.map((ent) => {
-                  const meta = EntityKindMeta[ent.kind];
-                  const selected = ent.id === store.selectedEntityID;
-                  return (
-                    <button
-                      key={ent.id}
-                      type="button"
-                      onClick={() => store.setSelectedEntityID(ent.id)}
-                      className={`w-full flex items-center gap-2.5 p-2 rounded-xl border text-left transition-colors ${
-                        selected
-                          ? 'bg-[#A855F7]/15 border-[#A855F7]/50'
-                          : 'border-transparent hover:bg-slate-100 dark:hover:bg-[#1F2430]'
-                      }`}
-                    >
-                      <IconBadge symbol={meta.symbol} tint={meta.tint} size={32} />
-                      <div className="min-w-0 flex-1">
-                        <div className="text-xs font-bold truncate">{ent.name}</div>
-                        <div className="text-[11px] text-slate-500 dark:text-[#949BB0]">
-                          {ent.cards.length} rule{ent.cards.length === 1 ? '' : 's'}
+          {/* Left Sidebar: AI Creator OR Entities in level */}
+          {aiPanelState.isOpen ? (
+            <aside className="w-full lg:w-80 shrink-0 lg:h-full lg:min-h-0 bg-white dark:bg-[#171A23] border-b lg:border-b-0 lg:border-r border-slate-200/80 dark:border-white/[0.08] overflow-hidden flex flex-col">
+              <ContextualAiPanel
+                store={store}
+                initialContext={aiPanelState.preferredContext ?? 'logic'}
+                embedded
+                onClose={() => setContextualAiPanelOpen(false)}
+              />
+            </aside>
+          ) : (
+            <aside className="w-full lg:w-72 shrink-0 lg:h-full lg:min-h-0 bg-white dark:bg-[#171A23] border-b lg:border-b-0 lg:border-r border-slate-200/80 dark:border-white/[0.08] lg:overflow-y-auto maker-scroll p-4 space-y-3">
+              <h2 className="text-base font-extrabold">Rules in this level</h2>
+              {currentLevel.entities.length === 0 ? (
+                <p className="text-xs text-slate-500 dark:text-[#949BB0]">
+                  Add something in the Cast or World tab and it will show up here.
+                </p>
+              ) : (
+                <div className="space-y-1">
+                  {currentLevel.entities.map((ent) => {
+                    const meta = EntityKindMeta[ent.kind];
+                    const selected = ent.id === store.selectedEntityID;
+                    return (
+                      <button
+                        key={ent.id}
+                        type="button"
+                        onClick={() => store.setSelectedEntityID(ent.id)}
+                        className={`w-full flex items-center gap-2.5 p-2 rounded-xl border text-left transition-colors ${
+                          selected
+                            ? 'bg-[#A855F7]/15 border-[#A855F7]/50'
+                            : 'border-transparent hover:bg-slate-100 dark:hover:bg-[#1F2430]'
+                        }`}
+                      >
+                        <IconBadge symbol={meta.symbol} tint={meta.tint} size={32} />
+                        <div className="min-w-0 flex-1">
+                          <div className="text-xs font-bold truncate">{ent.name}</div>
+                          <div className="text-[11px] text-slate-500 dark:text-[#949BB0]">
+                            {ent.cards.length} rule{ent.cards.length === 1 ? '' : 's'}
+                          </div>
                         </div>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
 
-            <div className="pt-3 border-t border-slate-200/70 dark:border-white/[0.08] flex items-center gap-2 text-[11px] text-slate-500 dark:text-[#949BB0]">
-              <Lightbulb size={14} className="text-[#F59E0B] shrink-0" />
-              <span>A rule is always: When, If, Then.</span>
-            </div>
-          </aside>
+              <div className="pt-3 border-t border-slate-200/70 dark:border-white/[0.08] flex items-center gap-2 text-[11px] text-slate-500 dark:text-[#949BB0]">
+                <Lightbulb size={14} className="text-[#F59E0B] shrink-0" />
+                <span>A rule is always: When, If, Then.</span>
+              </div>
+            </aside>
+          )}
 
           {/* Main Content */}
           <main className="shrink-0 lg:shrink lg:flex-1 lg:h-full lg:min-h-0 lg:min-w-0 lg:overflow-y-auto maker-scroll p-4 sm:p-6 space-y-5">

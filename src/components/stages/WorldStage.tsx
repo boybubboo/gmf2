@@ -60,6 +60,11 @@ import {
   resolveDungeonStyle,
 } from '../../services/DungeonGenerator';
 import type { MakerStore } from '../../store/useMakerStore';
+import {
+  setContextualAiPanelOpen,
+  useContextualAiPanelState,
+} from '../../ai/studioBridge';
+import { ContextualAiPanel } from '../shared/ContextualAiModal';
 import type {
   BuildingBlockConfig,
   BuildingMaterialId,
@@ -227,7 +232,8 @@ export const WorldStage: React.FC<{ store: MakerStore }> = ({ store }) => {
       // ignore storage failures
     }
   };
-  const showLeftPanel = leftPanelMode !== 'hidden';
+  const aiPanelState = useContextualAiPanelState();
+  const showLeftPanel = aiPanelState.isOpen || leftPanelMode !== 'hidden';
 
   const [activePlacementAssetId, setActivePlacementAssetId] = useState<string | null>(null);
   const [dropPreset, setDropPreset] = useState<'savePlinth' | null>(null);
@@ -722,48 +728,59 @@ export const WorldStage: React.FC<{ store: MakerStore }> = ({ store }) => {
 
   return (
     <div className="h-full min-h-0 flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden maker-scroll">
-      {/* Left sidebar: Assets Browser OR Scene Contents & Level Essentials */}
-      {leftPanelMode === 'assets' && (
-        <LeftAssetsPanel
-          store={store}
-          activePlacementAssetId={activePlacementAssetId}
-          hideBuildingsSection={isWorldMapScope || store.worldViewMode === '2d'}
-          onSelectPlacementAsset={(asset) => {
-            if (isWorldMapScope) {
-              const targetRegion = wmRegions[0] ?? store.addWorldLandRegion('Land 1');
-              if (targetRegion) {
-                store.enterWorldEditorScope(targetRegion.levelId);
-              }
-            }
-            setActivePlacementAssetId(asset.id);
-            setPlaceFxTemplateId(null);
-            setAddPaletteMode('entities');
-            setDropCustomAssetId(asset.id);
-            setTool('add');
-            store.setActiveWorldDomain('select');
-          }}
-          onEditAssetInObjectMaker={(assetId) => store.openObjectMaker(assetId)}
-          onEditAssetInPlantMaker={(assetId) => store.openPlantMaker(assetId)}
-          onEditAssetInCharacterMaker={(assetId) => store.openCharacterMaker(assetId)}
-          onEditAssetInTreeMaker={(assetId) => store.openTreeMaker(assetId)}
-          onCreateNewObject={() => store.openObjectMaker()}
-          onCreateNewPlant={() => store.openPlantMaker()}
-          onCreateNewCharacter={() => store.openCharacterMaker()}
-          onCreateNewTree={() => store.openTreeMaker()}
-          onCreateNewBuilding={() => {
-            setPlaceFxTemplateId(null);
-            setActivePlacementAssetId(null);
-            setAddPaletteMode('blocks');
-            setTool('add');
-            store.setActiveWorldDomain('buildings');
-          }}
-          onSwitchToLevelPanel={() => setLeftPanel('level')}
-          onCollapseLeftPanel={() => setLeftPanel('hidden')}
-        />
-      )}
+      {/* Left sidebar: Contextual AI Creator OR Assets Browser OR Scene Contents & Level Essentials */}
+      {aiPanelState.isOpen ? (
+        <aside className="w-full lg:w-[296px] xl:w-[320px] shrink-0 lg:h-full lg:min-h-0 bg-white dark:bg-[#171A23] border-b lg:border-b-0 lg:border-r border-slate-200/80 dark:border-white/[0.08] overflow-hidden flex flex-col">
+          <ContextualAiPanel
+            store={store}
+            initialContext={aiPanelState.preferredContext}
+            embedded
+            onClose={() => setContextualAiPanelOpen(false)}
+          />
+        </aside>
+      ) : (
+        <>
+          {leftPanelMode === 'assets' && (
+            <LeftAssetsPanel
+              store={store}
+              activePlacementAssetId={activePlacementAssetId}
+              hideBuildingsSection={isWorldMapScope || store.worldViewMode === '2d'}
+              onSelectPlacementAsset={(asset) => {
+                if (isWorldMapScope) {
+                  const targetRegion = wmRegions[0] ?? store.addWorldLandRegion('Land 1');
+                  if (targetRegion) {
+                    store.enterWorldEditorScope(targetRegion.levelId);
+                  }
+                }
+                setActivePlacementAssetId(asset.id);
+                setPlaceFxTemplateId(null);
+                setAddPaletteMode('entities');
+                setDropCustomAssetId(asset.id);
+                setTool('add');
+                store.setActiveWorldDomain('select');
+              }}
+              onEditAssetInObjectMaker={(assetId) => store.openObjectMaker(assetId)}
+              onEditAssetInPlantMaker={(assetId) => store.openPlantMaker(assetId)}
+              onEditAssetInCharacterMaker={(assetId) => store.openCharacterMaker(assetId)}
+              onEditAssetInTreeMaker={(assetId) => store.openTreeMaker(assetId)}
+              onCreateNewObject={() => store.openObjectMaker()}
+              onCreateNewPlant={() => store.openPlantMaker()}
+              onCreateNewCharacter={() => store.openCharacterMaker()}
+              onCreateNewTree={() => store.openTreeMaker()}
+              onCreateNewBuilding={() => {
+                setPlaceFxTemplateId(null);
+                setActivePlacementAssetId(null);
+                setAddPaletteMode('blocks');
+                setTool('add');
+                store.setActiveWorldDomain('buildings');
+              }}
+              onSwitchToLevelPanel={() => setLeftPanel('level')}
+              onCollapseLeftPanel={() => setLeftPanel('hidden')}
+            />
+          )}
 
-      {leftPanelMode === 'level' && (
-        <aside className="w-full lg:w-76 shrink-0 lg:h-full lg:min-h-0 bg-white dark:bg-[#171A23] border-b lg:border-b-0 lg:border-r border-slate-200/80 dark:border-white/[0.08] lg:overflow-y-auto maker-scroll p-3.5 space-y-3.5">
+          {leftPanelMode === 'level' && (
+            <aside className="w-full lg:w-76 shrink-0 lg:h-full lg:min-h-0 bg-white dark:bg-[#171A23] border-b lg:border-b-0 lg:border-r border-slate-200/80 dark:border-white/[0.08] lg:overflow-y-auto maker-scroll p-3.5 space-y-3.5">
           <div className="flex items-center gap-1.5">
             <div className="flex-1 grid grid-cols-2 gap-1 p-0.5 rounded-xl bg-slate-200/70 dark:bg-[#1C212E]">
               <button
@@ -1698,7 +1715,9 @@ export const WorldStage: React.FC<{ store: MakerStore }> = ({ store }) => {
               </div>
             )}
           </div>
-        </aside>
+            </aside>
+          )}
+        </>
       )}
 
       {/* Center: Docked Viewport Header + Unobstructed Map/3D Frame + Job Dock */}

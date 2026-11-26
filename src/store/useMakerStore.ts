@@ -2267,10 +2267,20 @@ export function useMakerStore() {
       if (!currentProject) return;
       if (mode === 'world') {
         const blankWm = createEmptyWorldMap();
+        const freshBase = createBlankLevel('Land 1', 'island', 'openWorld');
         const scratchLvl: GameLevel = {
-          ...(currentLevel ?? createBlankLevel('World Ocean', 'island')),
+          ...freshBase,
           id: currentLevel?.id ?? uid(),
           name: 'Land 1',
+          biome: 'island',
+          sky: 'sunny',
+          weather: 'none',
+          fog: 0.14,
+          vistaPreset: 'none',
+          vistaItems: [],
+          sceneryTextures: undefined,
+          timeOfDay: undefined,
+          grass: undefined,
           entities: [],
           terrain: createScratchOceanTerrain(),
         };
@@ -2306,6 +2316,14 @@ export function useMakerStore() {
               l.id === currentLevel.id
                 ? {
                     ...l,
+                    biome: l.biome === 'snow' ? 'island' : l.biome,
+                    sky: l.sky === 'storm' || l.sky === 'cave' ? 'sunny' : l.sky,
+                    weather: 'none',
+                    fog: 0.14,
+                    vistaPreset: 'none',
+                    vistaItems: [],
+                    sceneryTextures: undefined,
+                    timeOfDay: undefined,
                     entities: [],
                     terrain: reg
                       ? syncLevelTerrainWithWorldMap(

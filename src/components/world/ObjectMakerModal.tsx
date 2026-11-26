@@ -39,9 +39,15 @@ import {
   Trash2,
   Undo2,
   Ungroup,
+  Wand2,
   Wrench,
   X,
 } from 'lucide-react';
+import {
+  requestOpenContextualAiModal,
+  useRegisterStudioAiBridge,
+} from '../../ai/studioBridge';
+import { sanitizeObjectMakerResult } from '../../ai/aiAppliers';
 import type { MakerStore } from '../../store/useMakerStore';
 import {
   BUILDING_MATERIALS,
@@ -1750,6 +1756,58 @@ export const ObjectMakerModal: React.FC<ObjectMakerModalProps> = ({
     }
   };
 
+  useRegisterStudioAiBridge({
+    id: 'modal-object',
+    context: 'object',
+    title: `Object Maker · ${objectName}`,
+    subtitle: 'AI constructs multi-part props & mechanisms',
+    saveLabel: 'Save to Objects',
+    getSnapshot: () => ({
+      name: objectName,
+      category: assetCategory,
+      attachBodyPart,
+      partsCount: doc.parts.length,
+      parts: doc.parts
+        .map((p) => ({
+          name: p.name,
+          shape: p.shape,
+          position: p.position,
+          dimensions: p.dimensions,
+          color: p.material.color,
+        }))
+        .slice(0, 14),
+    }),
+    applyResult: (raw, options) => {
+      const res = sanitizeObjectMakerResult(raw, {
+        doc,
+        mechanisms,
+        name: objectName,
+        category: assetCategory,
+        attachBodyPart,
+        modifyExisting: Boolean(options?.modifyExisting),
+      });
+      setUndoStack((u) => [...u.slice(-24), { doc, mechanisms }]);
+      setExternalGlbMode(false);
+      if (!options?.modifyExisting) {
+        setEditingAssetId(null);
+      }
+      setObjectName(res.name);
+      setAssetCategory(res.category);
+      setDoc(res.doc);
+      setMechanisms(res.mechanisms);
+      setAttachBodyPart(res.attachBodyPart);
+      setSelectedPartIds([res.doc.parts[0]?.id].filter(Boolean));
+      setGeometryDirty(true);
+      flashToast(res.summary);
+      return res.summary;
+    },
+    saveAsset: async (suggestedName) => {
+      if (suggestedName) setObjectName(suggestedName);
+      const id = await handleSaveAsset({ placeNow: false });
+      return id ? `Saved "${suggestedName || objectName}" to Objects` : 'Save failed';
+    },
+  });
+
   // ---------------------------------------------------------------------------
   // UNIFIED 3D STUDIO VIEWPORT (Modeling + Curve Guide + Marquee + Mechanics)
   // ---------------------------------------------------------------------------
@@ -3260,6 +3318,18 @@ export const ObjectMakerModal: React.FC<ObjectMakerModalProps> = ({
                 </>
               )}
             </div>
+
+            {/* AI Object Assistant */}
+            <button
+              type="button"
+              onClick={() => requestOpenContextualAiModal('object')}
+              title="AI Object Creator"
+              className="px-2.5 py-1.5 rounded-xl bg-[#7C5CFF]/15 hover:bg-[#7C5CFF]/25 text-[#7C5CFF] dark:text-[#C4B5FD] border border-[#7C5CFF]/30 text-xs font-extrabold inline-flex items-center gap-1 whitespace-nowrap"
+            >
+              <Wand2 size={13} />
+              <Sparkles size={11} className="text-[#F59E0B]" />
+              <span>AI</span>
+            </button>
 
             {/* Undo / Redo */}
             <button

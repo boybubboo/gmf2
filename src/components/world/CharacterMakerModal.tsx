@@ -27,6 +27,11 @@ import {
   Wand2,
   X,
 } from 'lucide-react';
+import {
+  requestOpenContextualAiModal,
+  useRegisterStudioAiBridge,
+} from '../../ai/studioBridge';
+import { sanitizeCharacterMakerResult } from '../../ai/aiAppliers';
 import type { MakerStore } from '../../store/useMakerStore';
 import {
   BEAK_PRESET_OPTIONS,
@@ -1592,6 +1597,43 @@ export const CharacterMakerModal: React.FC<CharacterMakerModalProps> = ({
     }
   };
 
+  useRegisterStudioAiBridge({
+    id: 'modal-character',
+    context: 'character',
+    title: `Character Maker · ${charName}`,
+    subtitle: 'AI sculpts clay body proportions, face, coat & extras',
+    saveLabel: 'Save to Chars',
+    getSnapshot: () => ({
+      name: charName,
+      presetId: doc.presetId,
+      shoulderWidth: doc.shoulderWidth,
+      hipWidth: doc.hipWidth,
+      earStyle: doc.earStyle,
+      tailStyle: doc.tailStyle,
+    }),
+    applyResult: (raw, options) => {
+      const res = sanitizeCharacterMakerResult(
+        raw,
+        options?.modifyExisting ? doc : undefined
+      );
+      setUndoStack((u) => [...u.slice(-24), doc]);
+      if (!options?.modifyExisting) {
+        setEditingAssetId(null);
+      }
+      setCharName(
+        options?.modifyExisting && typeof raw.name !== 'string' ? charName : res.name
+      );
+      setDoc(res.doc);
+      flashToast(res.summary);
+      return res.summary;
+    },
+    saveAsset: async (suggestedName) => {
+      if (suggestedName) setCharName(suggestedName);
+      const id = await handleSaveCharacter();
+      return id ? `Saved "${suggestedName || charName}" to Chars` : 'Save failed';
+    },
+  });
+
   const triggerDownload = (blob: Blob, filename: string) => {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -1921,6 +1963,16 @@ export const CharacterMakerModal: React.FC<CharacterMakerModalProps> = ({
               className="h-8 w-8 rounded-xl bg-white dark:bg-[#181C28] border border-slate-200/80 dark:border-white/[0.08] flex items-center justify-center disabled:opacity-35"
             >
               <Redo2 size={14} />
+            </button>
+            <button
+              type="button"
+              onClick={() => requestOpenContextualAiModal('character')}
+              title="AI Character Designer"
+              className="h-8 px-2.5 rounded-xl bg-[#A855F7]/15 border border-[#A855F7]/40 text-[#A855F7] dark:text-[#D8B4FE] hover:bg-[#A855F7]/25 text-xs font-extrabold inline-flex items-center gap-1 whitespace-nowrap"
+            >
+              <Wand2 size={13} />
+              <Sparkles size={11} className="text-[#F59E0B]" />
+              <span>AI</span>
             </button>
             <button
               type="button"

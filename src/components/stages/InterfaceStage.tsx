@@ -26,6 +26,11 @@ import { DefaultPreviewHUDState, HUDWidgetView } from '../shared/HUDWidgetPrevie
 import { MakerIcon } from '../shared/IconMap';
 import { InventoryStudioModal } from '../shared/InventoryStudioModal';
 import { FieldLabel } from '../shared/MakerUI';
+import {
+  setContextualAiPanelOpen,
+  useContextualAiPanelState,
+} from '../../ai/studioBridge';
+import { ContextualAiPanel } from '../shared/ContextualAiModal';
 
 const SWATCHES = [
   '#F2545B',
@@ -89,6 +94,7 @@ export function computeWidgetPosition(
 
 export const InterfaceStage: React.FC<{ store: MakerStore }> = ({ store }) => {
   const { currentProject, currentLevel, currentWidget } = store;
+  const aiPanelState = useContextualAiPanelState();
   const stageRef = useRef<HTMLDivElement | null>(null);
   const [showingChatStudio, setShowingChatStudio] = useState(false);
   const [showingInventoryStudio, setShowingInventoryStudio] = useState(false);
@@ -144,8 +150,18 @@ export const InterfaceStage: React.FC<{ store: MakerStore }> = ({ store }) => {
 
   return (
     <div className="h-full min-h-0 flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden maker-scroll">
-      {/* Left Sidebar: Widgets & Controls on screen */}
-      <aside className="w-full lg:w-72 shrink-0 lg:h-full lg:min-h-0 bg-white dark:bg-[#171A23] border-b lg:border-b-0 lg:border-r border-slate-200/80 dark:border-white/[0.08] lg:overflow-y-auto maker-scroll p-4 space-y-4">
+      {/* Left Sidebar: AI Creator OR Widgets & Controls on screen */}
+      {aiPanelState.isOpen ? (
+        <aside className="w-full lg:w-80 shrink-0 lg:h-full lg:min-h-0 bg-white dark:bg-[#171A23] border-b lg:border-b-0 lg:border-r border-slate-200/80 dark:border-white/[0.08] overflow-hidden flex flex-col">
+          <ContextualAiPanel
+            store={store}
+            initialContext={aiPanelState.preferredContext}
+            embedded
+            onClose={() => setContextualAiPanelOpen(false)}
+          />
+        </aside>
+      ) : (
+        <aside className="w-full lg:w-72 shrink-0 lg:h-full lg:min-h-0 bg-white dark:bg-[#171A23] border-b lg:border-b-0 lg:border-r border-slate-200/80 dark:border-white/[0.08] lg:overflow-y-auto maker-scroll p-4 space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-base font-extrabold">Controls & HUD</h2>
           <button
@@ -355,7 +371,8 @@ export const InterfaceStage: React.FC<{ store: MakerStore }> = ({ store }) => {
             })}
           </div>
         </div>
-      </aside>
+        </aside>
+      )}
 
       {/* Center: Interactive HUD Canvas */}
       <main className="shrink-0 lg:shrink lg:flex-1 lg:h-full lg:min-h-0 lg:min-w-0 flex flex-col items-center p-4 sm:p-6 lg:overflow-auto maker-scroll">

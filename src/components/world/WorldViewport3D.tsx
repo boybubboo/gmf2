@@ -2095,6 +2095,8 @@ export const WorldViewport3D: React.FC<WorldViewport3DProps> = ({
   }, [
     level.id,
     level.environmentType,
+    level.biome,
+    level.weather,
     level.visualStyle,
     level.sky,
     level.fog,
@@ -2229,11 +2231,16 @@ export const WorldViewport3D: React.FC<WorldViewport3DProps> = ({
       refs.controls.update();
     }
 
-    const scatterCount = level.terrain?.scatter?.length ?? 0;
+    const scatterArr = level.terrain?.scatter ?? [];
+    const scatterSig = `${scatterArr.length}:${scatterArr[0]?.id ?? ''}:${
+      scatterArr[scatterArr.length - 1]?.id ?? ''
+    }`;
     const cavesSig = JSON.stringify(level.terrain?.caves ?? []);
+    const roadsSig = JSON.stringify(level.terrain?.roads ?? []);
+    const mountainCfgSig = JSON.stringify(level.terrain?.mountainConfig ?? null);
     const grassFieldKey = `${level.grass?.quality ?? 'lush'}:${level.grass?.viewDistance ?? 55}`;
     const pebbleSig = level.terrain?.dirtAndRoadConfig
-      ? `${level.terrain.dirtAndRoadConfig.pebbleDensity}:${level.terrain.dirtAndRoadConfig.pebbleSpread}:${level.terrain.dirtAndRoadConfig.pebbleShapeRandomness}:${level.terrain.dirtAndRoadConfig.pebbleColor}:${level.terrain.dirtAndRoadConfig.pebbleHueVariance}`
+      ? `${level.terrain.dirtAndRoadConfig.pebbleDensity}:${level.terrain.dirtAndRoadConfig.pebbleSpread}:${level.terrain.dirtAndRoadConfig.pebbleShapeRandomness}:${level.terrain.dirtAndRoadConfig.pebbleColor}:${level.terrain.dirtAndRoadConfig.pebbleHueVariance}:${level.terrain.dirtAndRoadConfig.heroColor}:${level.terrain.dirtAndRoadConfig.secondaryColor}`
       : 'default';
     const waterBodiesGeoSig = JSON.stringify(
       (level.terrain?.waterBodies ?? []).map((wb) => [
@@ -2287,11 +2294,13 @@ export const WorldViewport3D: React.FC<WorldViewport3DProps> = ({
       level.sceneryTextures,
       grassFieldKey,
       pebbleSig,
+      mountainCfgSig,
       waterBodiesGeoSig,
+      roadsSig,
       level.customWallBoxes ?? null,
       level.roguelikeTorchAnchors ?? null,
       level.dungeonStyle ?? level.roguelikeConfig?.dungeonStyle ?? null,
-      scatterCount,
+      scatterSig,
       cavesSig,
       customAssets.length,
       texInvalidationTick,
@@ -2314,6 +2323,8 @@ export const WorldViewport3D: React.FC<WorldViewport3DProps> = ({
         worldMapContext
       );
       if (updated) {
+        refs.islandHandles.updateMountainUniforms?.(liveTerrain.mountainConfig);
+        refs.islandHandles.updateDirtUniforms?.(liveTerrain.dirtAndRoadConfig);
         lastTerrainRevRef.current = curTerrainRev;
         lastWorldMapRevRef.current = curWorldMapRev;
         refs.markShadowDirty();
@@ -2337,6 +2348,8 @@ export const WorldViewport3D: React.FC<WorldViewport3DProps> = ({
           undefined,
           worldMapContext
         );
+        refs.islandHandles.updateMountainUniforms?.(liveTerrain.mountainConfig);
+        refs.islandHandles.updateDirtUniforms?.(liveTerrain.dirtAndRoadConfig);
         lastTerrainRevRef.current = curTerrainRev;
         lastWorldMapRevRef.current = curWorldMapRev;
         refs.markShadowDirty();
@@ -2370,6 +2383,8 @@ export const WorldViewport3D: React.FC<WorldViewport3DProps> = ({
     refs.islandHandles = handles;
     refs.islandContainer.add(handles.group);
     handles.updateWaterBodiesUniforms?.(level.terrain?.waterBodies, propsRef.current.selectedWaterBodyId);
+    handles.updateMountainUniforms?.(liveTerrain.mountainConfig);
+    handles.updateDirtUniforms?.(liveTerrain.dirtAndRoadConfig);
     void refs.precompileObject(handles.group);
     refs.markShadowDirty();
 
@@ -2394,12 +2409,11 @@ export const WorldViewport3D: React.FC<WorldViewport3DProps> = ({
     level.sceneryTextures,
     level.grass?.quality,
     level.grass?.viewDistance,
-    level.terrain?.dirtAndRoadConfig?.pebbleDensity,
-    level.terrain?.dirtAndRoadConfig?.pebbleSpread,
-    level.terrain?.dirtAndRoadConfig?.pebbleShapeRandomness,
-    level.terrain?.dirtAndRoadConfig?.pebbleColor,
-    level.terrain?.dirtAndRoadConfig?.pebbleHueVariance,
+    level.terrain?.dirtAndRoadConfig,
+    level.terrain?.mountainConfig,
     level.terrain?.caves,
+    level.terrain?.roads,
+    level.terrain?.scatter,
     level.terrain?.waterBodies,
     level.terrain?.freeformWorld,
     level.customWallBoxes,

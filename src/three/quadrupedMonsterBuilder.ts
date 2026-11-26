@@ -797,11 +797,10 @@ export function resolveMonsterBlueprint(raw: MonsterBlueprint): ResolvedMonsterB
     offsetY: isSpider ? -0.02 : 0.02,
     offsetZ: -0.03,
     blendScale: 0.88,
-    color: raw.bodyColor,
-    segments: isDragon ? 3 : 2,
-    pitchDeg: isSpider ? 6 : isDragon ? 46 : isBear ? 18 : 34,
-    spreadDeg: raw.headCount === 3 ? 28 : raw.headCount === 2 ? 22 : 0,
     ...(raw.neck ?? {}),
+    segments: raw.neck?.segments ?? (isDragon ? 3 : 2),
+    pitchDeg: raw.neck?.pitchDeg ?? (isSpider ? 6 : isDragon ? 46 : isBear ? 18 : 34),
+    spreadDeg: raw.headCount === 3 ? (raw.neck?.spreadDeg ?? 28) : raw.headCount === 2 ? (raw.neck?.spreadDeg ?? 22) : 0,
   };
 
   const headBaseR = baseBodyR * (isBear ? 0.82 : isSpider ? 0.78 : isDragon ? 0.64 : 0.68);

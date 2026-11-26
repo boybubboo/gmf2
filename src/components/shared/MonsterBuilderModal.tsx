@@ -17,9 +17,15 @@ import {
   Skull,
   Sparkles,
   Undo2,
+  Wand2,
   X,
 } from 'lucide-react';
 import { CreatureSketchModal } from './CreatureSketchModal';
+import {
+  requestOpenContextualAiModal,
+  useRegisterStudioAiBridge,
+} from '../../ai/studioBridge';
+import { sanitizeMonsterResult } from '../../ai/aiAppliers';
 import type { MakerStore } from '../../store/useMakerStore';
 import type {
   BaddieWindupClueStyle,
@@ -946,6 +952,57 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
     }
     onClose();
   };
+
+  useRegisterStudioAiBridge({
+    id: 'modal-creature',
+    context: 'creature',
+    title: `Creature Maker · ${bp.name}`,
+    subtitle: 'AI sculpts beast proportions, horns, wings, coat & combat abilities',
+    saveLabel: 'Save Beast',
+    getSnapshot: () => ({
+      name: bp.name,
+      presetId: bp.presetId,
+      role: bp.role,
+      legPairs: bp.legPairs,
+      headCount: bp.headCount,
+      isBoss: Boolean(bp.isBoss),
+    }),
+    applyResult: (raw, options) => {
+      const { blueprint, summary } = sanitizeMonsterResult(
+        raw,
+        options?.modifyExisting ? bp : undefined
+      );
+      setUndoStack((u) => [...u.slice(-24), bp]);
+      setBp(blueprint);
+      setPreviewAction(blueprint.canFly && blueprint.wingStyle !== 'none' ? 'fly' : 'idle');
+      setActivePart('torso');
+      if (editingEntityId) {
+        store.updateEntity(editingEntityId, 'AI apply creature', (e) => ({
+          ...e,
+          name: blueprint.name,
+          kind: blueprint.role === 'baddie' ? 'baddie' : 'npc',
+          isBuddy: blueprint.role === 'buddy',
+          isBoss: Boolean(blueprint.isBoss),
+          brain: blueprint.canFly ? 'Flyer' : blueprint.role === 'baddie' ? 'Chaser' : 'Walker',
+          speed: blueprint.speed ?? 4,
+          health: blueprint.health ?? (blueprint.role === 'baddie' ? 5 : 4),
+          dialogue: blueprint.dialogue ?? e.dialogue,
+          monsterConfig: blueprint,
+        }));
+      }
+      return summary;
+    },
+    saveAsset: async (suggestedName) => {
+      const cleanName = (suggestedName || bp.name).trim() || 'Custom Beast';
+      const finalBp: MonsterBlueprint = {
+        ...bp,
+        id: bp.id || `mon_${Date.now().toString(36)}`,
+        name: cleanName,
+      };
+      store.saveCustomMonster(finalBp);
+      return `Saved beast "${cleanName}"`;
+    },
+  });
 
   const stepPartDropdown = (dir: -1 | 1) => {
     const idx = ALL_PART_KEYS.indexOf(activePart);
@@ -2122,6 +2179,15 @@ export const MonsterBuilderModal: React.FC<MonsterBuilderModalProps> = ({
           </div>
 
           <div className="flex items-center gap-1.5 flex-wrap">
+            <button
+              type="button"
+              onClick={() => requestOpenContextualAiModal('creature')}
+              title="AI Creature Designer"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#EC4899]/40 bg-[#EC4899]/15 text-[#EC4899] dark:text-[#F472B6] hover:bg-[#EC4899]/25 text-xs font-bold whitespace-nowrap shrink-0"
+            >
+              <Wand2 className="w-3.5 h-3.5" />
+              <span>AI</span>
+            </button>
             <button
               type="button"
               disabled={undoStack.length === 0}

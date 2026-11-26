@@ -21,9 +21,15 @@ import {
   Sparkles,
   Trees,
   Upload,
+  Wand2,
   Wind,
   X,
 } from 'lucide-react';
+import {
+  requestOpenContextualAiModal,
+  useRegisterStudioAiBridge,
+} from '../../ai/studioBridge';
+import { sanitizeTreeCanopyResult } from '../../ai/aiAppliers';
 import {
   CANOPY_BASE_GRADIENT_SCOPE_OPTIONS,
   CANOPY_BASE_PATTERN_OPTIONS,
@@ -1323,6 +1329,39 @@ export const CanopyEngineModal: React.FC<CanopyEngineModalProps> = ({
     }
   };
 
+  useRegisterStudioAiBridge({
+    id: 'modal-tree',
+    context: 'tree',
+    title: `Tree Studio · ${treeAssetName}`,
+    subtitle: 'AI configures trunk, gnarl, roots, canopy & fruit',
+    saveLabel: 'Save to Trees',
+    getSnapshot: () => ({
+      name: treeAssetName,
+      species: activeSpecies,
+      trunkHeight: cfg.trunkHeight,
+      gnarlAmount: cfg.gnarlAmount,
+      fruitEnabled: Boolean(cfg.fruitEnabled),
+    }),
+    applyResult: (raw, options) => {
+      const res = sanitizeTreeCanopyResult(
+        raw,
+        options?.modifyExisting ? cfg : undefined
+      );
+      setTreeAssetName(
+        options?.modifyExisting && typeof raw.name !== 'string'
+          ? treeAssetName
+          : res.name
+      );
+      updateConfig(res.config, 'AI update tree studio', true);
+      return res.summary;
+    },
+    saveAsset: async (suggestedName) => {
+      if (suggestedName) setTreeAssetName(suggestedName);
+      await handleSaveTreeAsset();
+      return `Saved "${suggestedName || treeAssetName}" to Trees`;
+    },
+  });
+
   const tabs: { id: StudioTab; label: string; icon: React.ReactNode }[] = [
     { id: 'base', label: 'Base', icon: <Trees size={12} /> },
     { id: 'roots', label: 'Roots', icon: <GitBranch size={12} /> },
@@ -1355,6 +1394,16 @@ export const CanopyEngineModal: React.FC<CanopyEngineModalProps> = ({
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => requestOpenContextualAiModal('tree')}
+              title="AI Tree Designer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#16A34A]/15 hover:bg-[#16A34A]/25 text-[#20B46A] border border-[#20B46A]/35 text-xs font-extrabold whitespace-nowrap"
+            >
+              <Wand2 size={13} />
+              <Sparkles size={11} className="text-[#F59E0B]" />
+              <span>AI</span>
+            </button>
             <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-[#1F2430] border border-slate-200/70 dark:border-white/[0.08] text-xs font-bold cursor-pointer select-none whitespace-nowrap">
               <input
                 type="checkbox"

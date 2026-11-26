@@ -34,6 +34,11 @@ import {
   Wind,
   X,
 } from 'lucide-react';
+import {
+  requestOpenContextualAiModal,
+  useRegisterStudioAiBridge,
+} from '../../ai/studioBridge';
+import { sanitizePlantMakerResult } from '../../ai/aiAppliers';
 import type { MakerStore } from '../../store/useMakerStore';
 import { WEATHERING_PRESETS } from '../../three/nodeMaterialUtils';
 import {
@@ -1014,6 +1019,42 @@ export const PlantMakerModal: React.FC<PlantMakerModalProps> = ({
       setSaving(false);
     }
   };
+
+  useRegisterStudioAiBridge({
+    id: 'modal-plant',
+    context: 'plant',
+    title: `Plant Maker · ${plantName}`,
+    subtitle: 'AI sculpts leaf clusters, petals & glow flora',
+    saveLabel: 'Save to Plants',
+    getSnapshot: () => ({
+      name: plantName,
+      partsCount: doc.parts.length,
+      groupsCount: doc.groups.length,
+      cluster: doc.groups[0]?.plantCluster ?? null,
+    }),
+    applyResult: (raw, options) => {
+      const res = sanitizePlantMakerResult(raw, {
+        doc,
+        name: plantName,
+        modifyExisting: Boolean(options?.modifyExisting),
+      });
+      setUndoStack((u) => [...u.slice(-24), doc]);
+      setStudioSection('plant');
+      if (!options?.modifyExisting) {
+        setEditingAssetId(null);
+      }
+      setPlantName(res.name);
+      setDoc(res.doc);
+      setSelectedPartIds([res.doc.parts[0]?.id].filter(Boolean));
+      flashToast(res.summary);
+      return res.summary;
+    },
+    saveAsset: async (suggestedName) => {
+      if (suggestedName) setPlantName(suggestedName);
+      await handleSaveAsset({ placeNow: false });
+      return `Saved "${suggestedName || plantName}" to Plants`;
+    },
+  });
 
   // ---------------------------------------------------------------------------
   // 3D BOTANICAL VIEWPORT (Fat Gizmos + Marquee + Curve Handles + WebGPU/WebGL)
@@ -2467,6 +2508,17 @@ export const PlantMakerModal: React.FC<PlantMakerModalProps> = ({
                     </>
                   )}
                 </div>
+
+                <button
+                  type="button"
+                  onClick={() => requestOpenContextualAiModal('plant')}
+                  title="AI Plant Creator"
+                  className="px-2.5 py-1.5 rounded-xl bg-[#20B46A]/15 hover:bg-[#20B46A]/25 text-[#20B46A] border border-[#20B46A]/35 text-xs font-extrabold inline-flex items-center gap-1 whitespace-nowrap"
+                >
+                  <Wand2 size={13} />
+                  <Sparkles size={11} className="text-[#F59E0B]" />
+                  <span>AI</span>
+                </button>
 
                 <button
                   type="button"

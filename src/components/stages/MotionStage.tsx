@@ -40,6 +40,14 @@ import {
   Zap,
 } from 'lucide-react';
 import { ActionsStage } from './ActionsStage';
+import {
+  requestOpenContextualAiModal,
+  setContextualAiPanelOpen,
+  useContextualAiPanelState,
+  useRegisterStudioAiBridge,
+} from '../../ai/studioBridge';
+import { ContextualAiPanel } from '../shared/ContextualAiModal';
+import { sanitizeMotionResult } from '../../ai/aiAppliers';
 import type { MakerStore } from '../../store/useMakerStore';
 import {
   getCachedAssetSync,
@@ -163,6 +171,7 @@ function createBlankMotionDraft(slot: CustomClipSlot): CustomMotionPreset {
 }
 
 export const MotionStage: React.FC<{ store: MakerStore }> = ({ store }) => {
+  const aiPanelState = useContextualAiPanelState();
   // Universal Cast & Monster List (Built-in Hero, NPCs, Buddies, Monsters/Dragons, and uploaded GLBs)
   const studioActors = useMemo(
     () => listStudioActors(store.currentProject, store.currentLevel, store.customAssets),
@@ -1031,6 +1040,65 @@ export const MotionStage: React.FC<{ store: MakerStore }> = ({ store }) => {
     setIsDirtyPose(false);
   };
 
+  useRegisterStudioAiBridge({
+    id: 'stage-motion',
+    context: 'motion',
+    title: `Motion Studio · ${selectedActor?.label || 'Hero'}`,
+    subtitle: 'AI animation pushed directly onto timeline',
+    saveLabel: 'Save to Motion Library',
+    getSnapshot: () => ({
+      actorLabel: selectedActor?.label ?? 'Hero',
+      archetype: selectedActor?.archetype ?? 'humanoid',
+      slot: draft.slot,
+      name: draft.name,
+      duration: draft.duration,
+      easing: draft.easing,
+      keyframeCount: draft.keyframes.length,
+      boneNames: runtimeInfo?.boneNames ?? cachedInfo?.skeletonInfo.boneNames ?? [],
+      autoBoneMap: cachedInfo?.skeletonInfo.autoBoneMap ?? {},
+    }),
+    applyResult: (raw, options) => {
+      const bones = runtimeInfo?.boneNames ?? cachedInfo?.skeletonInfo.boneNames ?? [];
+      const autoMap = cachedInfo?.skeletonInfo.autoBoneMap ?? {};
+      const { preset, summary } = sanitizeMotionResult(
+        raw,
+        bones,
+        autoMap,
+        options?.modifyExisting ? draft : undefined
+      );
+      playStartNormRef.current = 0;
+      setStudioMode('pose');
+      setCompareOriginal(false);
+      setDraft(preset);
+      setSavedPresetId(options?.modifyExisting ? savedPresetId : null);
+      setPlayhead(0);
+      const startSample = sampleMotionPresetToPose(preset, 0);
+      setWorkingBones(startSample.bones);
+      setWorkingHipsY(startSample.hipsOffsetY);
+      setIsDirtyPose(true);
+      setIsPlaying(true);
+      flashToast(summary);
+      return `${summary} · playing on timeline`;
+    },
+    saveAsset: async (suggestedName) => {
+      if (!selectedActor) return;
+      const finalized = buildFinalizedDraft(
+        savedPresetId ?? uid(),
+        suggestedName || draft.name
+      );
+      setDraft(finalized);
+      setSavedPresetId(finalized.id);
+      setIsDirtyPose(false);
+      await store.saveUniversalMotionPreset(
+        finalized,
+        selectedActor.target,
+        selectedAsset ?? undefined
+      );
+      flashToast(`Saved "${finalized.name}" to Motion Library`);
+      return `Saved "${finalized.name}" to Motion Library`;
+    },
+  });
+
   const handleRevealPremadeSlot = (slot: CustomClipSlot, autoPlay = false) => {
     const boneMap = stageRig?.boneMap ?? effectiveRig?.boneMap ?? {};
     const template = buildStandardMotionPresetTemplate(slot, boneMap, {
@@ -1640,6 +1708,17 @@ export const MotionStage: React.FC<{ store: MakerStore }> = ({ store }) => {
 
               <button
                 type="button"
+                onClick={() => requestOpenContextualAiModal('motion')}
+                title="AI Motion Generator"
+                className="px-2.5 py-1.5 rounded-lg bg-[#7C5CFF]/15 hover:bg-[#7C5CFF]/25 text-[#7C5CFF] dark:text-[#C4B5FD] border border-[#7C5CFF]/30 text-xs font-bold inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+              >
+                <Wand2 size={12} />
+                <Sparkles size={10} className="text-[#F59E0B]" />
+                <span>AI</span>
+              </button>
+
+              <button
+                type="button"
                 disabled={boneNames.length === 0}
                 onClick={() => handleCaptureSavedPose('')}
                 title="Capture the current joint positions as a reusable thumbnail in Saved Poses"
@@ -1678,8 +1757,20 @@ export const MotionStage: React.FC<{ store: MakerStore }> = ({ store }) => {
       </div>
 
       {studioMode === 'actions' ? (
-        <div className="flex-1 min-h-0 overflow-hidden">
-          <ActionsStage store={store} />
+        <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
+          {aiPanelState.isOpen && (
+            <aside className="w-full lg:w-80 shrink-0 lg:h-full lg:min-h-0 bg-white dark:bg-[#171A23] border-b lg:border-b-0 lg:border-r border-slate-200/80 dark:border-white/[0.08] overflow-hidden flex flex-col">
+              <ContextualAiPanel
+                store={store}
+                initialContext={aiPanelState.preferredContext}
+                embedded
+                onClose={() => setContextualAiPanelOpen(false)}
+              />
+            </aside>
+          )}
+          <div className="flex-1 min-h-0 overflow-hidden">
+            <ActionsStage store={store} />
+          </div>
         </div>
       ) : !selectedActor || !effectiveRig ? (
         <div className="flex-1 min-h-0 flex flex-col items-center justify-center p-6 text-center">
@@ -1702,7 +1793,17 @@ export const MotionStage: React.FC<{ store: MakerStore }> = ({ store }) => {
         <>
           {/* MAIN 3-COLUMN WORKSPACE */}
           <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden maker-scroll">
-        {/* LEFT SIDEBAR: ACTOR PICKER + REVEALED MOVES + SAVED POSES */}
+        {/* LEFT SIDEBAR: AI CREATOR OR ACTOR PICKER + REVEALED MOVES + SAVED POSES */}
+        {aiPanelState.isOpen ? (
+          <aside className="w-full lg:w-72 xl:w-80 shrink-0 lg:h-full lg:min-h-0 bg-white dark:bg-[#171A23] border-b lg:border-b-0 lg:border-r border-slate-200/80 dark:border-white/[0.08] overflow-hidden flex flex-col">
+            <ContextualAiPanel
+              store={store}
+              initialContext={aiPanelState.preferredContext}
+              embedded
+              onClose={() => setContextualAiPanelOpen(false)}
+            />
+          </aside>
+        ) : (
         <aside className="w-full lg:w-72 xl:w-80 shrink-0 lg:h-full lg:overflow-y-auto maker-scroll bg-white dark:bg-[#171A23] border-b lg:border-b-0 lg:border-r border-slate-200/80 dark:border-white/[0.08] p-3.5 space-y-3.5">
           {/* Category Filter Tabs + Character Picker */}
           <div className="space-y-2">
@@ -1962,6 +2063,7 @@ export const MotionStage: React.FC<{ store: MakerStore }> = ({ store }) => {
             </div>
           )}
         </aside>
+        )}
 
         {/* CENTER HUGE 3D STAGE */}
         <main className="flex-1 min-w-0 h-[360px] sm:h-[420px] lg:h-auto lg:min-h-0 relative bg-[#111521]">
